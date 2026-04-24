@@ -228,7 +228,7 @@ def process_map_or_query(
             clean_path = str(capture_path).rstrip('/')
             base_path = Path(os.path.dirname(clean_path))
             location = os.path.basename(clean_path)
-            ref_id, _, _, _ = eval('get_data_' + location)(base_path)
+            ref_id, _, _, _ = get_location_data(base_path, location)
 
         elif map_or_query == "query":                    
             overwrite_poses = False

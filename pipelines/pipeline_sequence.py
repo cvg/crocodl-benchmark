@@ -174,93 +174,22 @@ def run(capture_path: Path,
 
         run_radio_transfer.run(capture, [map_id, query_id_phone, query_id_hololens])
 
-def get_data_CAB(sequence_list_dir):
-    ref_id = '2022-06-21_09.28.22+2022-06-25_11.14.36'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'CAB_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'CAB_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'CAB_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
+# ARCHE_STPA shares device sequences with ARCHE_GRANDE but has its own navvis scan
+_DEVICE_SESSIONS_LOCATION = {'ARCHE_STPA': 'ARCHE_GRANDE'}
 
-def get_data_HGE(sequence_list_dir):
-    ref_id = '2022-02-06_12.55.11+2022-02-26_16.21.10'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'HGE_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'HGE_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'HGE_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_LIN(sequence_list_dir):
-    ref_id = '2022-07-03_08.30.21'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'LIN_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'LIN_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'LIN_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_D2(sequence_list_dir):
-    ref_id = '2023-07-13_16.10.09'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_D2_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_D2_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_D2_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_B3(sequence_list_dir):
-    ref_id = '2023-07-12_11.28.35+2023-07-12_13.36.16'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B3_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B3_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B3_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_B4(sequence_list_dir):
-    ref_id = '2023-07-11_09.23.13'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B4_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B4_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B4_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_B5(sequence_list_dir):
-    ref_id = '2023-07-11_13.29.03'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B5_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B5_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_B5_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_GRANDE(sequence_list_dir):
-    ref_id = '2023-07-12_20.16.03'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_ARCHE_STPA(sequence_list_dir):
-    ref_id = '2023-07-14_09.38.48'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'ARCHE_GRANDE_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_HYDRO(sequence_list_dir):
-    ref_id = '2023-11-03_10.31.58+2023-11-03_13.51.06'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'HYDRO_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'HYDRO_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'HYDRO_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_SUCCULENT(sequence_list_dir):
-    ref_id = '2023-12-15_12.20.33+2023-12-15_13.47.02+2023-12-15_14.52.57'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'SUCCULENT_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'SUCCULENT_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'SUCCULENT_spot.txt')
-    return ref_id, phone_sequences, hololens_sequences, spot_sequences
-
-def get_data_DESIGN(sequence_list_dir):
-    ref_id = '2023-12-08_10.51.38+2023-12-08_14.01.04+2023-12-08_14.54.05'
-    phone_sequences = read_sequence_list(sequence_list_dir / 'DESIGN_phone.txt')
-    hololens_sequences = read_sequence_list(sequence_list_dir / 'DESIGN_hololens.txt')
-    spot_sequences = read_sequence_list(sequence_list_dir / 'DESIGN_spot.txt')
+def get_location_data(capture_root, location):
+    device_location = _DEVICE_SESSIONS_LOCATION.get(location, location)
+    navvis_sessions = read_sequence_list(capture_root / location / 'navvis_sessions.txt')
+    ref_id = '+'.join(navvis_sessions)
+    device_dir = capture_root / device_location
+    phone_sequences = read_sequence_list(device_dir / 'phone_sessions.txt')
+    hololens_sequences = read_sequence_list(device_dir / 'hololens_sessions.txt')
+    spot_sequences = read_sequence_list(device_dir / 'spot_sessions.txt')
     return ref_id, phone_sequences, hololens_sequences, spot_sequences
 
 def main(args):
     scene = args.scene
-    ref_id, phone_sequences, hololens_sequences, spot_sequences = eval('get_data_'+scene)(args.capture_root)
+    ref_id, phone_sequences, hololens_sequences, spot_sequences = get_location_data(args.capture_root, scene)
     if args.skip_phone:
         phone_sequences = []
     if args.skip_hololens:

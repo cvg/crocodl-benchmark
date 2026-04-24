@@ -20,7 +20,12 @@ fi
 
 CAPTURE="${CAPTURE_DIR}/${LOCATION}"
 INPUT_DIR="${CAPTURE}/raw/navvis"
-SESSIONS=("2023-07-13_16.10.09")
+NAVVIS_SESSIONS_FILE="${CAPTURE}/navvis_sessions.txt"
+if [ ! -f "$NAVVIS_SESSIONS_FILE" ]; then
+    echo "[ERROR] navvis_sessions.txt not found at $NAVVIS_SESSIONS_FILE"
+    exit 1
+fi
+mapfile -t SESSIONS < "$NAVVIS_SESSIONS_FILE"
 
 echo "You are running with parameters: "
 echo "  Capture: ${CAPTURE}"

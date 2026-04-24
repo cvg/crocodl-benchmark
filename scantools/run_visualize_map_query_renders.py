@@ -23,8 +23,7 @@ def get_ref(capture_path: Path, location: str, simplified_mesh: bool):
     Use simplified mesh to avoid OEM issues.
     """
 
-    # from pipeline_sequence where ref_ids are hardcoded
-    ref_id, _, _, _ = eval('get_data_' + location)(capture_path)
+    ref_id, _, _, _ = get_location_data(capture_path, location)
 
     session_ref = Session.load(capture_path / location / 'sessions' / ref_id)
     T_mesh2global = session_ref.proc.alignment_global.get_abs_pose('pose_graph_optimized')

@@ -294,7 +294,7 @@ def run(
     """
     
     if not just_vis:
-        save_configs(filename=capture.path / 'query_pruning_config.txt')
+        save_configs(filename=capture.path / 'pruning_config.txt')
     query_data = process_queries(capture=capture)
     visualize_query_pruning_all_devices(query_data=query_data, filename=capture.viz_path() / Path('prunning') / Path('pruning_query_original_all.png'))
     query_data_pruned = prune_cross_query(capture=capture, sessions_data=query_data, just_vis=just_vis)

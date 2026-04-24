@@ -74,7 +74,7 @@ def subsample_list(keys: List, num: Union[int, float]) -> List:
 
 def subsample_poses(keys, T_c2w: Trajectories, conf: KeyFramingConf):
     logger.info("Original sequence has "+str(len(keys))+" frames.")
-    print(conf)
+    # print(conf)
     max_elapsed_us = conf.max_elapsed * 1e6
     selected = [keys[0]]
     dr_dt = np.array([0., 0.])
