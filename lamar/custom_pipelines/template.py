@@ -59,7 +59,7 @@ class Template(CustomPipeline):
         super().__init__(*args, **kwargs)
         return
 
-    def _run(self, capture, ref_id, query_id, query_filename, outputs):
+    def _run(self, capture, ref_id, query_id, query_filename, outputs, mapping=None):
         """
         Custom run method for Template.
         """
@@ -68,9 +68,8 @@ class Template(CustomPipeline):
 
         logger.info('Running %s custom pipeline with config: %s', self.config['name'], self.config)
         self.paths.save_matches([])
-        poses = []
-
-        return poses
+        from scantools.capture import Trajectories
+        return Trajectories()
 
     def _create_paths(self, outputs, config, query_id, ref_id):
         self.paths = TemplatePaths(outputs, config, query_id, ref_id)

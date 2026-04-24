@@ -4,9 +4,11 @@ from pprint import pformat
 from pathlib import Path
 
 from lamar import logger
-from lamar.tasks import CustomPipeline
+from lamar.tasks import CustomPipeline, FeatureExtraction, FeatureMatching, PairSelection, Mapping
+from lamar.utils.capture import read_query_list
 
 from scantools.capture import Capture
+
 
 def run(outputs: Path,
         capture: Capture,
@@ -15,12 +17,40 @@ def run(outputs: Path,
         pipeline: str,
         query_filename: str = 'keyframes_original.txt'):
 
-    pipeline = CustomPipeline.create(name=pipeline)
-    results = pipeline.run(capture, ref_id, query_id, query_filename, outputs)
+    pipeline_obj = CustomPipeline.create(name=pipeline)
 
-    #TODO: implement calculating results
+    # Build COLMAP map only when the pipeline requires it
+    mapping = None
+    if pipeline_obj.mapping_config is not None:
+        mc = pipeline_obj.mapping_config
+        filter_pairs_mapping = {
+            'filter_frustum': {'do': True},
+            'filter_pose': {'do': True, 'num_pairs_filter': 250},
+        }
+        pairs_map_config = {
+            'method': PairSelection.methods[mc['retrieval']],
+            'num_pairs': mc['num_pairs_map'],
+            **filter_pairs_mapping,
+        }
+        extraction_config = FeatureExtraction.methods[mc['feature']]
+        matcher_config = FeatureMatching.methods[mc['matcher']]
 
-    return results
+        pairs_map = PairSelection(outputs, capture, ref_id, ref_id, pairs_map_config)
+        extraction_map = FeatureExtraction(outputs, capture, ref_id, extraction_config)
+        matching_map = FeatureMatching(
+            outputs, capture, ref_id, ref_id,
+            {'extraction': extraction_config, 'matching': matcher_config},
+            pairs_map)
+        mapping = Mapping(Mapping.methods['triangulation'], outputs, capture, ref_id,
+                          extraction_map, matching_map)
+
+    query_list = read_query_list(capture.session_path(query_id) / 'proc' / query_filename)
+    poses = pipeline_obj.run(capture, ref_id, query_id, query_filename, outputs, mapping)
+
+    T_c2w_gt = capture.sessions[query_id].proc.alignment_trajectories
+    if T_c2w_gt:
+        return pipeline_obj.evaluate(poses, T_c2w_gt, query_list)
+    return str(pipeline_obj.paths.poses)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)

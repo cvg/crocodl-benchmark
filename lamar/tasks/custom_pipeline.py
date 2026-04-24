@@ -1,8 +1,11 @@
 from pathlib import Path
-from abc import ABC, abstractmethod 
+from abc import ABC, abstractmethod
+
+import numpy as np
 
 from lamar import logger
-from scantools.capture import Capture
+from scantools.capture import Capture, Trajectories
+
 
 class CustomPipelinePaths:
 
@@ -12,31 +15,33 @@ class CustomPipelinePaths:
         self.poses = self.workdir / 'poses.txt'
         self.config = self.workdir / 'configuration.json'
 
-    def save_poses(self, config, paths):
-        """
-        Method that saves poses.
-        """
-        logger.info('Default saver: Poses saved to %s.', self.poses) 
-        logger.info('Default saver: Configuration saved to %s.', self.config)
+    def save_poses(self, config, poses):
+        from lamar.utils.misc import write_config
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        if hasattr(poses, 'save'):
+            poses.save(self.poses)
+        write_config(config, self.config)
+        logger.info('Poses saved to %s', self.poses)
+        logger.info('Configuration saved to %s', self.config)
+
 
 class CustomPipeline(ABC):
 
     pipelines = {}
     config = {}
+    mapping_config = None  # None means no COLMAP map needed
     paths = None
 
     def __init__(self, *args, **kwargs):
         return
 
-    def run(self, capture, ref_id, query_id, query_filename, outputs):
+    def run(self, capture, ref_id, query_id, query_filename, outputs, mapping=None):
         """
-        Do NOT override or change this in method.
-        Added such that poses are always validated and saved.
+        Do NOT override this method.
+        Ensures paths are created, poses are validated and saved.
         """
-        ref = capture.sessions[ref_id]
-        query = capture.sessions[query_id]
         self._create_paths(outputs, self.config, query_id, ref_id)
-        poses = self._run(capture, ref, query, query_filename, outputs)
+        poses = self._run(capture, ref_id, query_id, query_filename, outputs, mapping)
         self.validate_poses(poses)
         self.paths.save_poses(self.config, poses)
         return poses
@@ -46,28 +51,47 @@ class CustomPipeline(ABC):
         return self.paths
 
     @abstractmethod
-    def _run(self, *args, **kwargs):
+    def _run(self, capture, ref_id, query_id, query_filename, outputs, mapping):
         """
         Subclasses implement this.
-        Must return poses in correct format.
+        Args:
+            capture: Capture object
+            ref_id:  reference session ID string
+            query_id: query session ID string
+            query_filename: keyframes list filename
+            outputs: output root Path
+            mapping: Mapping object (or None if not needed)
+        Returns:
+            Trajectories of estimated camera poses
         """
         raise NotImplementedError
 
+    def evaluate(self, poses, T_c2w_gt, query_keys=None):
+        """Evaluate estimated poses against GT. Mirrors PoseEstimation.evaluate()."""
+        from lamar.utils.localization import compute_pose_errors
+        Rt_thresholds = [(5, 0.5), (5, 1.0), (1, 0.1), (10, 1.0)]
+        if query_keys:
+            T_c2w_gt_filtered = Trajectories()
+            for k in query_keys:
+                if k in T_c2w_gt:
+                    T_c2w_gt_filtered[k] = T_c2w_gt[k]
+            T_c2w_gt = T_c2w_gt_filtered
+        keys = list(T_c2w_gt.key_pairs())
+        err_r, err_t = compute_pose_errors(keys, poses, T_c2w_gt)
+        recalls = [float(np.mean((err_r < tr) & (err_t < tt))) for tr, tt in Rt_thresholds]
+        return {'recall': recalls, 'Rt_thresholds': Rt_thresholds}
+
     @staticmethod
     def validate_poses(poses):
-        """
-        Pose output validation.
-        """
         if poses is None:
             raise ValueError("Pipeline returned poses=None")
-        if not isinstance(poses, (list, dict)):
-            raise ValueError(f"Pipeline must return a list or dict of poses, got: {type(poses)}")
+        if not isinstance(poses, (list, dict, Trajectories)):
+            raise ValueError(
+                f"Pipeline must return a list, dict, or Trajectories of poses, got: {type(poses)}")
 
     @classmethod
     def register(cls, name: str):
-        """
-        Class decorator to register a pipeline class by name.
-        """
+        """Class decorator to register a pipeline class by name."""
         def decorator(pipeline_cls):
             if name in cls.pipelines:
                 raise ValueError(
@@ -76,16 +100,12 @@ class CustomPipeline(ABC):
                 )
             cls.pipelines[name] = pipeline_cls
             return pipeline_cls
-
         return decorator
 
     @classmethod
     def create(cls, name):
-        """
-        Creates an empty instance of a registered pipeline by name.
-        """
+        """Creates an instance of a registered pipeline by name."""
         if name not in cls.pipelines:
             available = ", ".join(sorted(cls.pipelines.keys()))
             raise ValueError(f"Unknown pipeline '{name}'. Available: {available}")
-
         return cls.pipelines[name]()
