@@ -15,7 +15,8 @@ def run(outputs: Path,
         ref_id: str,
         query_id: str,
         pipeline: str,
-        query_filename: str = 'keyframes_original.txt'):
+        query_filename: str = 'keyframes_original.txt',
+        is_rig: bool = False):
 
     pipeline_obj = CustomPipeline.create(name=pipeline)
 
@@ -68,6 +69,8 @@ if __name__ == '__main__':
         '--query_filename', type=str, 
         choices=['keyframes_original.txt', 'keyframes_pruned.txt', 'keyframes_pruned_subsampled.txt'],
         default='keyframes_original.txt')
+    parser.add_argument(
+        '--is_rig', action='store_true', help="If the session is a rigs-based one")
 
     args = parser.parse_args().__dict__
     args['capture'] = Capture.load(args.pop('captures'))

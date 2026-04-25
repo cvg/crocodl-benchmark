@@ -137,11 +137,17 @@ class Mast3r(CustomPipeline):
         query_list = read_query_list(
             capture.session_path(query_id) / 'proc' / query_filename)
 
-        # Overlap-based top-1 retrieval (uses pseudo-GT poses + mesh)
+        # Overlap-based top-1 retrieval.
+        # PairSelection uses session.trajectories when poses_q=None, but for a query
+        # session those are raw device-local poses, not world-frame poses.  Pass
+        # alignment_trajectories (world-frame pseudo-GT) so the mesh-visibility
+        # overlap is computed in a consistent coordinate system.
+        q_poses = capture.sessions[query_id].proc.alignment_trajectories
+        overlap_method = {**PairSelection.methods['overlap'], '_uses_aligned_poses': True}
         pairs_loc = PairSelection(
             outputs, capture, query_id, ref_id,
-            {'method': PairSelection.methods['overlap'], 'num_pairs': 1},
-            query_list)
+            {'method': overlap_method, 'num_pairs': 1},
+            query_list, query_poses=q_poses)
 
         session_q = capture.sessions[query_id]
         session_ref = capture.sessions[ref_id]
@@ -212,7 +218,7 @@ class Mast3r(CustomPipeline):
             pts3d_matched = self._sample_pts3d(pts3d_ref, m_ref_xy)  # [N, 3] in ref cam frame
 
             # Transform to world frame using pseudo-GT reference pose
-            pts3d_world = T_ref2world.apply(pts3d_matched)  # [N, 3]
+            pts3d_world = T_ref2world.transform_points(pts3d_matched)  # [N, 3]
 
             # Map query matches to original image coordinates
             kp_q = self._map_to_original(m_q_xy, meta_q)  # [N, 2] (x, y) in original space

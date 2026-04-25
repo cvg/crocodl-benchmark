@@ -20,7 +20,7 @@ if [ -z "$CAPTURE_DIR" ]; then
   exit 1
 fi
 
-LOCATIONS=("ARCHE_D2")
+LOCATIONS=("HYDRO")
 OUTPUT_DIR="benchmarking"
 QUERIES_FILE="keyframes_pruned_subsampled.txt"
 PIPELINE="Mast3r"
