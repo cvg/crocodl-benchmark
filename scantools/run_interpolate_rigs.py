@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import List, Dict
 import os
 import shutil
+import tempfile
 import argparse
 import logging
 from pyquaternion import Quaternion
@@ -38,7 +39,8 @@ def run(session_path : Path,
                      delete_unused : bool,
                      keep_unused_odometry : bool,
                      fast_selecting : bool,
-                     skip_sanitation : bool):
+                     skip_sanitation : bool,
+                     debug : bool = False):
     if (not session_path.is_dir() or
         not (session_path / 'sensors.txt').is_file() or
         not (session_path / 'images.txt').is_file() or
@@ -49,40 +51,41 @@ def run(session_path : Path,
         logging.error(f"sensors.txt, images.txt, depths, imu.txt, trajectories.txt, or rigs.txt don't exist in folder {session_path} (or folder doesn't exist)")
         exit(1)
 
-    if ((session_path / 'images.txt.bak').is_file() or
-        (session_path / 'depths.txt.bak').is_file() or
-        (session_path / 'imu.txt.bak').is_file() or
-        (session_path / 'trajectories.txt.bak').is_file() or
-        (session_path / 'rigs.txt.bak').is_file()):
-        logging.warning(" *.bak versions of images.txt, imu.txt, trajectories.txt, sensors.txt, or rigs.txt has been found, which means that *.txt may already contain the interpolated rigs. To continue and re-interpolate, enter 'Y'. Enter anything else to stop this script.")
-        user_input = input("Y/n: ")
-        if user_input != "Y":
-            logging.info("Shutting down...")
-            exit(0)
+    _bak_files = ['images.txt', 'depths.txt', 'imu.txt', 'trajectories.txt', 'rigs.txt']
+    if debug:
+        if any((session_path / f'{f}.bak').is_file() for f in _bak_files):
+            logging.warning("*.bak versions found, which means *.txt may already contain interpolated rigs. Enter 'Y' to re-interpolate.")
+            if input("Y/n: ") != "Y":
+                logging.info("Shutting down...")
+                exit(0)
+        for f in _bak_files:
+            shutil.copyfile(session_path / f, session_path / f'{f}.bak')
+        src = lambda f: session_path / f'{f}.bak'
     else:
-        shutil.copyfile(session_path / 'images.txt', session_path / 'images.txt.bak')
-        shutil.copyfile(session_path / 'depths.txt', session_path / 'depths.txt.bak')
-        shutil.copyfile(session_path / 'imu.txt', session_path / 'imu.txt.bak')
-        shutil.copyfile(session_path / 'trajectories.txt', session_path / 'trajectories.txt.bak')
-        shutil.copyfile(session_path / 'rigs.txt', session_path / 'rigs.txt.bak')
+        _tmpdir = tempfile.TemporaryDirectory()
+        _tmp = Path(_tmpdir.name)
+        for f in _bak_files:
+            shutil.copyfile(session_path / f, _tmp / f)
+        src = lambda f: _tmp / f
 
     if skip_sanitation:
         logging.info('Skipping sanitation step')
     else:
         logging.info('Sorting and pruning duplicate rows in images.txt, depths.txt, imu.txt, and trajectories.txt')
-        sort_and_prune(session_path / 'images.txt.bak', overwrite=True)
-        sort_and_prune(session_path / 'depths.txt.bak', overwrite=True)
-        sort_and_prune(session_path / 'imu.txt.bak', overwrite=True)
-        sort_and_prune(session_path / 'trajectories.txt.bak', overwrite=True)
+        sort_and_prune(src('images.txt'), overwrite=True)
+        sort_and_prune(src('depths.txt'), overwrite=True)
+        sort_and_prune(src('imu.txt'), overwrite=True)
+        sort_and_prune(src('trajectories.txt'), overwrite=True)
         logging.info('Sorted and pruned')
 
     if keep_unused_odometry:
         logging.info("Keeping odometry messages which don't make it into virtual rigs")
-        shutil.copyfile(session_path / 'sensors.txt', session_path / 'sensors.txt.bak')
+        if debug:
+            shutil.copyfile(session_path / 'sensors.txt', session_path / 'sensors.txt.bak')
         with open(session_path / 'sensors.txt', 'a') as f_sensors:
             f_sensors.write(f'{FAKE_SENSOR_NAME}, {FAKE_SENSOR_NAME}, {FAKE_SENSOR_NAME}-type, 0')
 
-    rigs = get_sensor_transformations(session_path / 'rigs.txt.bak')
+    rigs = get_sensor_transformations(src('rigs.txt'))
 
     sensors = {}            # store sensor type per sensor
     timestamps = {}         # store list of timestamps per sensor
@@ -111,11 +114,11 @@ def run(session_path : Path,
     best_timestamps['trajectory_lower'] = None
     best_timestamps['trajectory_upper'] = None
 
-    f_images = open(session_path / 'images.txt.bak', 'r')
-    f_depths = open(session_path / 'depths.txt.bak', 'r')
-    f_imus = open(session_path / 'imu.txt.bak', 'r')
-    f_trajectories = open(session_path / 'trajectories.txt.bak', 'r')
-    f_rigs = open(session_path / 'rigs.txt.bak', 'r')
+    f_images = open(src('images.txt'), 'r')
+    f_depths = open(src('depths.txt'), 'r')
+    f_imus = open(src('imu.txt'), 'r')
+    f_trajectories = open(src('trajectories.txt'), 'r')
+    f_rigs = open(src('rigs.txt'), 'r')
 
     f_images_out = open(session_path / 'images.txt', 'w')
     f_depths_out = open(session_path / 'depths.txt', 'w')
@@ -170,10 +173,10 @@ def run(session_path : Path,
         select_instances = eval('select_best_instances')
     if delete_unused:
         logging.info('Will delete unused images/depths to save space')
-    num_image = len(read_csv(session_path / 'images.txt.bak')[0])
-    num_depth = len(read_csv(session_path / 'depths.txt.bak')[0])
-    num_imu = len(read_csv(session_path / 'imu.txt.bak')[0])
-    num_trajectory = len(read_csv(session_path / 'trajectories.txt.bak')[0])
+    num_image = len(read_csv(src('images.txt'))[0])
+    num_depth = len(read_csv(src('depths.txt'))[0])
+    num_imu = len(read_csv(src('imu.txt'))[0])
+    num_trajectory = len(read_csv(src('trajectories.txt'))[0])
     total = num_image + num_depth + num_imu + num_trajectory
     pbar = tqdm(total=total)
     
@@ -702,4 +705,4 @@ if __name__ == '__main__':
     if args.revert:
         revert(session_path)
     else:
-        run(session_path, delete_unused, keep_unused_odometry, fast_selecting, skip_sanitation)
+        run(session_path, delete_unused, keep_unused_odometry, fast_selecting, skip_sanitation, debug=args.debug)
