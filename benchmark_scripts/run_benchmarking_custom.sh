@@ -23,7 +23,7 @@ fi
 LOCATIONS=("HYDRO")
 OUTPUT_DIR="benchmarking"
 QUERIES_FILE="keyframes_pruned_subsampled.txt"
-PIPELINE="Mast3r"
+PIPELINE="LoFTRMetric3Dv2"
 DEVICES_REF=("spot")
 DEVICES_QUERY=("ios")
 

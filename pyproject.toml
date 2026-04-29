@@ -58,6 +58,16 @@ scantools = [
     "torchvision==0.19.1"
 ]
 
+metric3d = [
+    # Metric3Dv2 inference dependencies (LoFTR+Metric3Dv2 custom pipeline).
+    # mmcv-lite is the pure-Python subset of mmcv — no CUDA compilation needed.
+    # xformers pinned to match torch==2.4.1; newer xformers pulls in torch 2.5+.
+    "mmengine",
+    "mmcv-lite",
+    "timm",
+    "xformers==0.0.27.post2",
+]
+
 dev = [
     "pytest",
     "pytest-cov",
