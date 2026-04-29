@@ -410,7 +410,18 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument('--input_path', type=Path, required=True, help="Folder of raw phone sessions")
     parser.add_argument('--capture_path', type=Path, required=True, help="Capture folder where sessions folder is located.")
+    parser.add_argument('--output_path', type=Path, default=None,
+                        help='Sessions root — sessions written directly here as output_path/ios_*/. '
+                             'Defaults to capture_path/sessions/.')
     parser.add_argument('--visualize', action='store_true', help="Visualize output.")
     args = parser.parse_args().__dict__
-    args['capture'] = Capture.load(args.pop('capture_path'))
+    capture_path = args.pop('capture_path')
+    output_path = args.pop('output_path')
+    if output_path is not None:
+        output_path.mkdir(parents=True, exist_ok=True)
+        capture = Capture.load(output_path) if (output_path / Capture.sessions_dirname).exists() \
+            else Capture(sessions={}, path=output_path)
+    else:
+        capture = Capture.load(capture_path)
+    args['capture'] = capture
     run(**args)

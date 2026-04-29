@@ -92,6 +92,28 @@ def subset_like(obj, ts_keys):
         return sub
 
 
+def subset_by_range(obj, ts_start: int, ts_end: int):
+    """Filter a timestamp-keyed object to entries within [ts_start, ts_end]."""
+    if obj is None:
+        return None
+    ts_in_range = [ts for ts in obj.keys() if ts_start <= int(ts) <= ts_end]
+    return subset_like(obj, ts_in_range)
+
+
+def copy_csv_in_range(src_path: Path, dst_path: Path, ts_start: int, ts_end: int):
+    """Copy header lines and rows whose first-column timestamp is in [ts_start, ts_end]."""
+    if not src_path.exists():
+        return
+    with open(src_path) as f:
+        lines = f.readlines()
+    header = [l for l in lines if l.startswith('#')]
+    rows = [l for l in lines if not l.startswith('#') and l.strip()
+            and ts_start <= int(l.split(',')[0].strip()) <= ts_end]
+    if rows:
+        with open(dst_path, 'w') as f:
+            f.writelines(header + rows)
+
+
 def subset_rigs_by_timestamps(rigs_obj, ts_keys):
     """
     rigs keys look like: "<timestamp>-body" (string), not integer timestamps.
@@ -176,30 +198,28 @@ def split_session(capture: Capture,
         new_id = f"{session_id}_{idx:03d}"
         logger.info(f"Creating split session {new_id} with {len(ts_chunk)} timestamps.")
 
-        new_session = Session(
-            sensors=session.sensors,  # copy
+        ts_start, ts_end = ts_chunk[0], ts_chunk[-1]
 
-            # split ONLY these four, but rigs needs special handling:
+        new_session = Session(
+            sensors=session.sensors,
             rigs=subset_rigs_by_timestamps(session.rigs, ts_chunk),
             trajectories=subset_like(session.trajectories, ts_chunk),
             images=subset_like(session.images, ts_chunk),
             depths=subset_like(session.depths, ts_chunk),
-
-            # copy the rest:
-            pointclouds=session.pointclouds,
-            wifi=session.wifi,
-            bt=session.bt,
-            proc=session.proc,
-            origins=session.origins,
-
+            wifi=subset_by_range(session.wifi, ts_start, ts_end),
+            bt=subset_by_range(session.bt, ts_start, ts_end),
+            proc=None,
             id=new_id
         )
 
-        # Save next to original session directory
         out_dir = capture.path / "sessions" / new_id
         src_dir = capture.path / "sessions" / session_id
         new_session.save(out_dir)
         copy_raw_images_depths(session, ts_chunk, src_dir, out_dir)
+
+        # Extra files not tracked by Session — split by timestamp range
+        for fname in ['imu.txt', 'spot_odom.txt', 'spot_vision.txt', 'queries.txt']:
+            copy_csv_in_range(src_dir / fname, out_dir / fname, ts_start, ts_end)
 
         new_session_ids.append(new_id)
 
