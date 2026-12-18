@@ -68,7 +68,7 @@ class Capture:
         return self.session_path(session_id) / Session.proc_dirname
 
     def viz_path(self) -> Path:
-        return self.path / 'visualization'
+        return self.path / 'visualizations'
 
     def registration_path(self) -> Path:
         return self.path / 'registration'

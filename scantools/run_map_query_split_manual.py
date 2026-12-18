@@ -6,9 +6,6 @@ from pathlib import Path
 from scipy.spatial.transform import Rotation as R
 from scantools.capture import Capture
 from .capture.session import Device
-from scantools.viz.map_query import (
-    visualize_map_query_rotation,
-)
 from scantools import (
     run_combine_sequences, 
     )
@@ -193,8 +190,6 @@ def rotate_trajectories(
 
         trajectories_out.append(new_line)
     
-    visualize_map_query_rotation(translation_orig, translation_new, translation_restored, capture.viz_path(), map_id)
-
     if not just_vis:
         write_csv(map_path / 'trajectories_augumented.txt', trajectories_out, col_trajectories)
 

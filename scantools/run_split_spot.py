@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import argparse
 from tqdm import tqdm
@@ -29,45 +30,31 @@ def copy_rel_file(rel_path, src_raw: Path, dst_raw: Path):
         shutil.copy2(src, dst)
 
 
-def copy_raw_images_depths(session,
+def copy_raw_images_depths(new_session,
                            ts_chunk,
                            src_session_dir: Path,
                            dst_session_dir: Path):
     """
-    Copy raw_data files referenced by images and depths
-    for timestamps in ts_chunk.
+    Copy raw_data files referenced by new_session images and depths.
+    Uses new_session directly so timestamp mismatches between images and
+    trajectories (e.g. nano sessions) are handled correctly.
     """
     src_raw = src_session_dir / Session.data_dirname
     dst_raw = dst_session_dir / Session.data_dirname
 
-    # Collect relative paths (deduplicate)
     rel_paths = set()
 
-    # ---- Images ----
-    if session.images is not None:
-        for ts in ts_chunk:
-            if ts not in session.images:
-                continue
-            items = session.images[ts]
-            if isinstance(items, dict):
-                rel_paths.update(items.values())
-            else:
-                rel_paths.add(items)
+    if new_session.images is not None:
+        for ts, sensor_id in new_session.images.key_pairs():
+            rel_paths.add(new_session.images[ts, sensor_id])
 
-    # ---- Depths ----
-    if session.depths is not None:
-        for ts in ts_chunk:
-            if ts not in session.depths:
-                continue
-            items = session.depths[ts]
-            if isinstance(items, dict):
-                rel_paths.update(items.values())
-            else:
-                rel_paths.add(items)
+    if new_session.depths is not None:
+        for ts, sensor_id in new_session.depths.key_pairs():
+            rel_paths.add(new_session.depths[ts, sensor_id])
 
     rel_paths = [p for p in rel_paths if p is not None]
 
-    for rel in tqdm(rel_paths, desc=f"Copying raw_data (images+depths) for {session.id}", unit="file", leave=False):
+    for rel in tqdm(rel_paths, desc=f"Copying raw_data for {new_session.id}", unit="file", leave=False):
         copy_rel_file(rel, src_raw, dst_raw)
 
 def subset_like(obj, ts_keys):
@@ -130,7 +117,8 @@ def subset_rigs_by_timestamps(rigs_obj, ts_keys):
         # rig_id example: "1686029631383703-body"
         try:
             ts_prefix = int(str(rig_id).split("-", 1)[0])
-        except Exception:
+        except (ValueError, Exception):
+            sub[rig_id] = rigs_obj[rig_id]
             continue
         if ts_prefix in ts_set:
             sub[rig_id] = rigs_obj[rig_id]
@@ -204,8 +192,8 @@ def split_session(capture: Capture,
             sensors=session.sensors,
             rigs=subset_rigs_by_timestamps(session.rigs, ts_chunk),
             trajectories=subset_like(session.trajectories, ts_chunk),
-            images=subset_like(session.images, ts_chunk),
-            depths=subset_like(session.depths, ts_chunk),
+            images=subset_by_range(session.images, ts_start, ts_end),
+            depths=subset_by_range(session.depths, ts_start, ts_end),
             wifi=subset_by_range(session.wifi, ts_start, ts_end),
             bt=subset_by_range(session.bt, ts_start, ts_end),
             proc=None,
@@ -215,7 +203,7 @@ def split_session(capture: Capture,
         out_dir = capture.path / "sessions" / new_id
         src_dir = capture.path / "sessions" / session_id
         new_session.save(out_dir)
-        copy_raw_images_depths(session, ts_chunk, src_dir, out_dir)
+        copy_raw_images_depths(new_session, ts_chunk, src_dir, out_dir)
 
         # Extra files not tracked by Session — split by timestamp range
         for fname in ['imu.txt', 'spot_odom.txt', 'spot_vision.txt', 'queries.txt']:
@@ -236,8 +224,13 @@ def run(capture_path: Path,
         sessions_path = capture_path / 'sessions'
         sessions = [f for f in os.listdir(sessions_path) if os.path.isdir(os.path.join(sessions_path, f))]
         for session_id in sessions:
-            if "spot" in session_id:
-                spot_sessions.append(session_id)
+            if "spot" not in session_id:
+                continue
+            if re.search(r"_\d{3}$", session_id):
+                continue
+            if any(s.startswith(session_id + "_") for s in sessions):
+                continue
+            spot_sessions.append(session_id)
     else:
         if "spot" not in session_id:
             logger.error(f"Session {session_id} is not spot session.")

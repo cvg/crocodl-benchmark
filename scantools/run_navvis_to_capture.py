@@ -257,11 +257,22 @@ def run(input_path: Path, capture: Capture, tiles_format: str, session_id: Optio
     capture.save(capture.path, session_ids=[session_id])
 
     logger.info('Generating raw data for session %s.', session_id)
+    # The cam0 flip below rewrites the image files in place, so running it twice on the same
+    # files undoes it. Guard against that: a marker file records that the flip was done, and
+    # exporting into an output folder that already holds images without the marker is refused.
+    flip_marker = output_path / '.cam0_flipped'
+    cam0_flip_needed = upright and device == 'VLX'
+    images_dir = nv._output_image_path
+    if cam0_flip_needed and not flip_marker.exists() \
+            and images_dir.exists() and any(images_dir.iterdir()):
+        raise RuntimeError(
+            f'{images_dir} already contains images but has no {flip_marker.name} marker, so '
+            'cam0 may already be flipped. Export into a fresh (empty) output folder instead.')
     nv.undistort()
     for ts, cam in tqdm(session.images.key_pairs()):
         downsample = downsample_max_edge is not None
         # Camera 0 is (physically) mounted upside down on VLX.
-        flip = (upright and device == 'VLX' and cam.startswith('cam0'))
+        flip = (cam0_flip_needed and not flip_marker.exists() and cam.startswith('cam0'))
         if downsample or flip:
             image_path = capture.data_path(session_id) / session.images[ts, cam]
             image = read_image(image_path)
@@ -271,6 +282,8 @@ def run(input_path: Path, capture: Capture, tiles_format: str, session_id: Optio
             if flip:
                 image = image[:: -1, :: -1, :]
             write_image(image_path, image)
+    if cam0_flip_needed:
+        flip_marker.touch()
     if copy_pointcloud:
         shutil.copy(str(nv.get_pointcloud_path()), str(output_path))
     else:
@@ -292,7 +305,8 @@ if __name__ == '__main__':
     args = parser.parse_args().__dict__
 
     capture_path = args.pop('capture_path')
-    if capture_path.exists():
+    # An existing but still empty capture folder (no sessions/ yet) is treated as a new capture.
+    if (capture_path / Capture.sessions_dirname).exists():
         args['capture'] = Capture.load(capture_path)
     else:
         args['capture'] = Capture(sessions={}, path=capture_path)
